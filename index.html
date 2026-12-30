@@ -598,7 +598,14 @@
     document.getElementById('txDel').hidden = !tx;
     updateTypeSeg();
     const today = new Date();
-    const defDate = state.year + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+    const todayYr = String(today.getFullYear());
+    let defDate = '';
+    if (state.year === todayYr){
+      defDate = todayYr + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+    } else {
+      const existing = getTxs(state.year);
+      defDate = existing.length > 0 ? existing[existing.length - 1].date : (state.year + '-01-01');
+    }
     document.getElementById('fDate').value = tx ? tx.date : defDate;
     document.getElementById('fAmt').value = tx ? String(tx.amount) : '';
     fillCatOptions(state.txType, tx ? tx.cat : (state.txType === 'in' ? '회비' : getBudgets(state.year)[0]?.name));
