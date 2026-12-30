@@ -309,8 +309,16 @@
 
     <div class="card">
       <div class="card-head">
-        <div class="card-title">데이터 관리</div>
+        <div class="card-title">데이터 백업 · 인수인계</div>
       </div>
+      <div class="note-box">
+        <strong>백업 저장</strong>으로 파일을 받아 카톡으로 전달하고, 다른 폰의 <strong>2money</strong>에서 <strong>불러오기</strong>를 누르면 모든 내역·예산이 그대로 이어집니다.
+      </div>
+      <div class="act-row" style="margin-top:0;margin-bottom:10px;">
+        <button type="button" class="act-btn primary" id="btnExportJson">💾 백업 저장(.json)</button>
+        <button type="button" class="act-btn" id="btnImportJson">📂 백업 불러오기</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
       <button type="button" class="danger-btn" id="btnResetYear">현재 연도 내역 비우기</button>
       <div id="resetConfirm" hidden style="margin-top:8px;display:flex;gap:8px;">
         <button type="button" class="btn-cancel" id="btnResetNo" style="flex:1;">취소</button>
@@ -785,6 +793,64 @@
     lsSet(KEY_META, { groupName: state.groupName, year: state.year });
     render();
     showToast('이름을 저장했어요!');
+  });
+
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if (k && k.indexOf(PREFIX) === 0){
+        data[k] = localStorage.getItem(k);
+      }
+    }
+    const payload = JSON.stringify({ app: '2money', version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (state.groupName || '2money').replace(/[\/:*?"<>|]/g, '_') + '-' + state.year + '-백업.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('백업 파일을 저장했어요!');
+  });
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    document.getElementById('importFile').click();
+  });
+  document.getElementById('importFile').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const obj = JSON.parse(String(reader.result || ''));
+        if (!obj || obj.app !== '2money' || !obj.data || typeof obj.data !== 'object'){
+          showToast('2money 백업 파일이 아니에요.');
+          return;
+        }
+        const toDel = [];
+        for (let i = 0; i < localStorage.length; i++){
+          const k = localStorage.key(i);
+          if (k && k.indexOf(PREFIX) === 0) toDel.push(k);
+        }
+        toDel.forEach(k => localStorage.removeItem(k));
+        let count = 0;
+        Object.keys(obj.data).forEach(k => {
+          if (k.indexOf(PREFIX) === 0){
+            localStorage.setItem(k, String(obj.data[k]));
+            if (k.indexOf(PREFIX + 'tx_') === 0) count++;
+          }
+        });
+        loadMeta();
+        render();
+        showToast('불러오기 완료! (내역 ' + count + '건)');
+      } catch(err){
+        showToast('파일을 읽지 못했어요.');
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file, 'utf-8');
   });
 
   document.getElementById('btnResetYear').addEventListener('click', () => {
