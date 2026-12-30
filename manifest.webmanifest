@@ -1,0 +1,11 @@
+{
+  "name": "간편 회계장부",
+  "short_name": "회계장부",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#1F3A5F",
+  "icons": [
+    { "src": "ledgercat.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
