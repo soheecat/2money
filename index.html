@@ -169,6 +169,15 @@
     .v-in { color: #1B6CA8 !important; }
     .v-out { color: #B43232 !important; }
   }
+  .rcpt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .rcpt-btn{height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#F6F3EC;color:var(--text);font-size:13px;font-weight:700;cursor:pointer;}
+  .rcpt-thumb{width:54px;height:54px;border-radius:10px;object-fit:cover;border:1px solid var(--line);cursor:pointer;background:#F2EFE8;}
+  .rcpt-del{height:30px;padding:0 9px;border:1px solid #EBC6C2;border-radius:8px;background:#FDF2F0;color:var(--out);font-size:12px;font-weight:700;cursor:pointer;}
+  .rcpt-hint{font-size:11.5px;color:var(--muted);margin-top:4px;}
+  .rcpt-clip{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;margin-left:4px;border:1px solid #D5CEC0;border-radius:6px;background:#FFFDF7;font-size:11px;line-height:1.3;cursor:pointer;vertical-align:middle;}
+  .img-view-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 0;}
+  .img-view-wrap img{max-width:100%;max-height:70vh;border-radius:12px;border:1px solid var(--line);background:#fff;}
+  @media print { .rcpt-clip { display: none !important; } }
 </style>
 </head>
 <body>
@@ -357,6 +366,16 @@
       <label class="flabel" for="fMemo">내용·메모 (선택)</label>
       <input type="text" class="inp" id="fMemo" maxlength="30" placeholder="예: 1월 회비, 친교 간식 등">
     </div>
+    <div class="field">
+      <label class="flabel">영수증·증빙 사진 (선택 · 자동 압축)</label>
+      <div class="rcpt-row">
+        <button type="button" class="rcpt-btn" id="btnPickRcpt">📷 사진 추가</button>
+        <img id="rcptPreview" class="rcpt-thumb" alt="영수증 미리보기" hidden>
+        <button type="button" class="rcpt-del" id="btnDelRcpt" hidden>사진 삭제</button>
+      </div>
+      <div class="rcpt-hint" id="rcptHint">카메라 촬영·전자영수증 캡처 모두 자동으로 줄여서 폰 안에만 저장해요.</div>
+      <input type="file" id="fRcptInput" accept="image/*" hidden>
+    </div>
     <div class="btn-row">
       <button type="button" class="btn-del" id="txDel" hidden>삭제</button>
       <button type="button" class="btn-cancel" id="txCancel">취소</button>
@@ -397,6 +416,23 @@
   </div>
 </div>
 
+<!-- Receipt Image Viewer Modal -->
+<div class="mask" id="imgMask" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div class="sheet-title" id="imgTitle">증빙 사진</div>
+      <button type="button" class="close-btn" id="imgClose" aria-label="닫기">×</button>
+    </div>
+    <div class="img-view-wrap">
+      <img id="imgFull" alt="증빙 영수증 사진">
+      <div style="font-size:12px;color:var(--muted);" id="imgMeta"></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn-cancel" id="imgDoneBtn" style="flex:1;">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -419,6 +455,7 @@
     groupName: '우리 모임',
     editingId: null,
     txType: 'in',
+    draftReceipt: null,
     draftBudgets: []
   };
 
@@ -426,7 +463,7 @@
     try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch(e){ return fb; }
   }
   function lsSet(k, v){
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){}
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; }
   }
   function lsDel(k){
     try { localStorage.removeItem(k); } catch(e){}
@@ -515,12 +552,13 @@
         else { totOut += amt; bal -= amt; }
         const memoTxt = t.memo ? esc(t.memo) : '';
         const catBadge = '<span class="cat-tag ' + (t.type === 'in' ? 'in' : 'out') + '">' + esc(t.cat || (t.type === 'in' ? '수입' : '지출')) + '</span>';
+        const rcptClip = t.receipt ? '<button type="button" class="rcpt-clip" data-rcpt="' + esc(t.id) + '" aria-label="증빙 사진 보기">📎</button>' : '';
         return '<tr class="tx-row" data-id="' + esc(t.id) + '">'
           + '<td class="c-date">' + esc(shortDate(t.date)) + '</td>'
           + '<td class="v-in">' + (t.type === 'in' ? fmt(amt) : '') + '</td>'
           + '<td class="v-out">' + (t.type === 'out' ? fmt(amt) : '') + '</td>'
           + '<td class="v-bal">' + fmt(bal) + '</td>'
-          + '<td class="c-memo">' + catBadge + memoTxt + '</td>'
+          + '<td class="c-memo">' + catBadge + memoTxt + rcptClip + '</td>'
           + '</tr>';
       }).join('');
     }
@@ -610,7 +648,65 @@
     document.getElementById('fAmt').value = tx ? String(tx.amount) : '';
     fillCatOptions(state.txType, tx ? tx.cat : (state.txType === 'in' ? '회비' : getBudgets(state.year)[0]?.name));
     document.getElementById('fMemo').value = tx ? (tx.memo || '') : '';
+    state.draftReceipt = (tx && tx.receipt) ? tx.receipt : null;
+    updateRcptUI();
     document.getElementById('txMask').hidden = false;
+  }
+
+  function updateRcptUI(){
+    const prev = document.getElementById('rcptPreview');
+    const delBtn = document.getElementById('btnDelRcpt');
+    const pickBtn = document.getElementById('btnPickRcpt');
+    const hint = document.getElementById('rcptHint');
+    if (state.draftReceipt){
+      prev.src = state.draftReceipt;
+      prev.hidden = false;
+      delBtn.hidden = false;
+      pickBtn.textContent = '📷 사진 바꾸기';
+      const kb = Math.round((state.draftReceipt.length * 0.75) / 1024);
+      hint.textContent = '첨부됨 (약 ' + kb + 'KB) · 썸네일을 누르면 크게 볼 수 있어요.';
+    } else {
+      prev.src = '';
+      prev.hidden = true;
+      delBtn.hidden = true;
+      pickBtn.textContent = '📷 사진 추가';
+      hint.textContent = '카메라 촬영·전자영수증 캡처 모두 자동으로 줄여서 폰 안에만 저장해요.';
+    }
+  }
+
+  function openImgViewer(src, title, meta){
+    document.getElementById('imgTitle').textContent = title || '증빙 사진';
+    document.getElementById('imgFull').src = src;
+    document.getElementById('imgMeta').textContent = meta || '';
+    document.getElementById('imgMask').hidden = false;
+  }
+
+  function compressReceiptImage(file, cb){
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 960;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX){
+          if (w >= h){ h = Math.round(h * MAX / w); w = MAX; }
+          else { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        cb(dataUrl);
+      };
+      img.onerror = () => cb(null);
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = () => cb(null);
+    reader.readAsDataURL(file);
   }
 
   function updateTypeSeg(){
@@ -673,10 +769,48 @@
 
   document.getElementById('btnAdd').addEventListener('click', () => openTxSheet(null));
   document.getElementById('ledgerBody').addEventListener('click', (e) => {
+    const clip = e.target.closest('button.rcpt-clip');
+    if (clip){
+      e.stopPropagation();
+      const obj = lsGet(PREFIX + 'tx_' + clip.dataset.rcpt, null);
+      if (obj && obj.receipt){
+        openImgViewer(obj.receipt, (obj.cat || '증빙') + ' 사진', (obj.date || '') + (obj.memo ? ' · ' + obj.memo : '') + ' · ' + fmt(obj.amount) + '원');
+      }
+      return;
+    }
     const tr = e.target.closest('tr.tx-row');
     if (!tr) return;
     const obj = lsGet(PREFIX + 'tx_' + tr.dataset.id, null);
     if (obj) openTxSheet(obj);
+  });
+
+  document.getElementById('btnPickRcpt').addEventListener('click', () => {
+    document.getElementById('fRcptInput').click();
+  });
+  document.getElementById('fRcptInput').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    compressReceiptImage(file, (dataUrl) => {
+      if (!dataUrl){ showToast('이미지를 읽지 못했어요.'); return; }
+      state.draftReceipt = dataUrl;
+      updateRcptUI();
+      showToast('사진을 압축해서 붙였어요!');
+    });
+  });
+  document.getElementById('btnDelRcpt').addEventListener('click', () => {
+    state.draftReceipt = null;
+    updateRcptUI();
+  });
+  document.getElementById('rcptPreview').addEventListener('click', () => {
+    if (state.draftReceipt){
+      openImgViewer(state.draftReceipt, '첨부된 증빙 사진', '저장 버튼을 눌러야 내역과 함께 저장돼요.');
+    }
+  });
+  document.getElementById('imgClose').addEventListener('click', () => document.getElementById('imgMask').hidden = true);
+  document.getElementById('imgDoneBtn').addEventListener('click', () => document.getElementById('imgMask').hidden = true);
+  document.getElementById('imgMask').addEventListener('click', (e) => {
+    if (e.target.id === 'imgMask') document.getElementById('imgMask').hidden = true;
   });
 
   document.getElementById('typeIn').addEventListener('click', () => {
@@ -702,7 +836,11 @@
     const txYear = date.slice(0, 4);
     const id = state.editingId || ('tx_' + Date.now() + '_' + Math.floor(Math.random()*1000));
     const tx = { id, year: txYear, date, type: state.txType, amount: amt, cat, memo };
-    lsSet(PREFIX + 'tx_' + id, tx);
+    if (state.draftReceipt) tx.receipt = state.draftReceipt;
+    if (!lsSet(PREFIX + 'tx_' + id, tx)){
+      showToast('저장 공간이 부족해요. 사진을 줄이거나 백업해 주세요.');
+      return;
+    }
     if (txYear !== state.year){
       state.year = txYear;
       lsSet(KEY_META, { groupName: state.groupName, year: state.year });
