@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#FAF6EE"/>
+  <ellipse cx="256" cy="422" rx="126" ry="18" fill="#E6DFD2"/>
+  <path d="M312 370 L312 434 L334 416 L356 434 L356 370 Z" fill="#F28482" stroke="#5A452C" stroke-width="11" stroke-linejoin="round"/>
+  <rect x="130" y="92" width="254" height="314" rx="38" fill="#FFFFFF" stroke="#1F3A5F" stroke-width="18"/>
+  <path d="M168 92 L188 92 L188 406 L168 406 Q130 406 130 368 L130 130 Q130 92 168 92 Z" fill="#1F3A5F"/>
+  <!-- rounded-rect book title label with 회계 -->
+  <rect x="214" y="150" width="140" height="92" rx="22" fill="#FFE899" stroke="#5A452C" stroke-width="11"/>
+  <text x="284" y="216" font-family="Noto Sans CJK KR, sans-serif" font-size="56" font-weight="900" fill="#4A392E" text-anchor="middle">회계</text>
+  <!-- cute smile below -->
+  <circle cx="252" cy="308" r="9" fill="#1F3A5F"/>
+  <circle cx="316" cy="308" r="9" fill="#1F3A5F"/>
+  <path d="M268 328 Q284 344 300 328" fill="none" stroke="#1F3A5F" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="232" cy="324" rx="11" ry="6" fill="#FFB5C2" opacity="0.85"/>
+  <ellipse cx="336" cy="324" rx="11" ry="6" fill="#FFB5C2" opacity="0.85"/>
+  <!-- top binder rings -->
+  <rect x="108" y="148" width="44" height="22" rx="11" fill="#FFD966" stroke="#1F3A5F" stroke-width="8"/>
+  <rect x="108" y="238" width="44" height="22" rx="11" fill="#7CC6BE" stroke="#1F3A5F" stroke-width="8"/>
+  <rect x="108" y="328" width="44" height="22" rx="11" fill="#F4A7B9" stroke="#1F3A5F" stroke-width="8"/>
+  <path d="M402 106 L408 122 L424 128 L408 134 L402 150 L396 134 L380 128 L396 122 Z" fill="#F6C453"/>
+</svg>
