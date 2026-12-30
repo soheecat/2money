@@ -59,8 +59,14 @@
 
   /* Tabs */
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #EFECE4; padding: 4px; border-radius: 12px; margin-bottom: 10px; }
-  .tab { height: 36px; border: 0; border-radius: 9px; background: transparent; font-weight: 700; font-size: 13px; color: var(--muted); }
-  .tab.active { background: var(--card); color: var(--navy); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .tab { height: 36px; border: 2px solid transparent; border-radius: 9px; background: transparent; font-weight: 800; font-size: 13px; color: var(--muted); transition: border-color .15s, background .15s; }
+  .tab[data-tab="ledger"] { color: #1B6CA8; }
+  .tab[data-tab="budget"] { color: #0F766E; }
+  .tab[data-tab="settings"] { color: #B45309; }
+  .tab.active { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .tab.active[data-tab="ledger"] { border-color: #1B6CA8; }
+  .tab.active[data-tab="budget"] { border-color: #0F766E; }
+  .tab.active[data-tab="settings"] { border-color: #B45309; }
 
   /* Card */
   .card { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; }
